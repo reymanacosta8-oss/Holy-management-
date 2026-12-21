@@ -1,2 +1,82 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Holy Management</title><style>@import url('https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&display=swap');*{box-sizing:border-box}body{margin:0;background:#050913;color:#fff;font:16px Arial,sans-serif;padding:20px 16px 110px}main,header{max-width:800px;margin:auto}h1,h2,h3,button,nav{font-family:Teko,Arial,sans-serif}h1{font-size:38px;margin:0;color:#00baff}h2{font-size:29px;margin:12px 0}h3{font-size:23px;margin:0}small,p{color:#9eb3ce}header{border-bottom:1px solid #18334d;padding-bottom:16px}header img{width:160px;display:block;margin:auto}header p{text-align:center;letter-spacing:3px;font-size:12px}button{border:1px solid #008cff;background:#10233b;color:white;border-radius:12px;padding:10px 15px;font-size:21px;cursor:pointer}button.primary{background:#008cff;color:white}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0b1424;border-top:1px solid #008cff;padding:8px 4px calc(8px + env(safe-area-inset-bottom));justify-content:center}nav button{flex:1;max-width:160px;border:0;background:transparent;font-size:20px;padding:5px}nav button.active{color:#00baff}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{background:#101a2a;border:1px solid #214264;border-radius:16px;padding:16px;margin:12px 0}.grid .card{margin:0}.value{font:700 36px Teko,Arial;color:#00baff}label{display:block;margin:12px 0 4px}input,select{width:100%;padding:12px;background:#091322;color:white;border:1px solid #32638d;border-radius:10px;font-size:16px}form button{margin-top:15px}.line{display:flex;align-items:center;justify-content:space-between;gap:12px}.muted{font-size:12px;color:#9eb3ce}.notice{padding:10px;border:1px solid #254764;border-radius:10px;color:#a9c9e5;font-size:13px}button:focus-visible{outline:2px solid white}</style></head><body><header><img src="https://reymanacosta8-oss.github.io/Holly-S/D6052B1B-1DA8-4F3F-9992-58208DB03274.png" alt="Holy Smokes"><p>MANAGEMENT · MIAMI SPRINGS</p></header><main id="app"></main><nav id="nav"></nav><script>
-const initial=[{id:1,name:'Water bottle',cost:3,price:9.99,stock:24},{id:2,name:'USB cable',cost:2,price:7.99,stock:12},{id:3,name:'Notebook',cost:2,price:5.99,stock:4}];let products=initial,orders=[{id:1001,total:17.98,status:'Received'},{id:1002,total:9.99,status:'Preparing'}];try{products=JSON.parse(localStorage.getItem('hmProducts'))||initial;orders=JSON.parse(localStorage.getItem('hmOrders'))||orders}catch(e){}let page='Home';const app=document.getElementById('app'),nav=document.getElementById('nav');const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>'$'+Number(n).toFixed(2);function save(){try{localStorage.setItem('hmProducts',JSON.stringify(products));localStorage.setItem('hmOrders',JSON.stringify(orders))}catch(e){alert('Device storage is full. Changes may not persist.')}}function go(p){page=p;render();window.scrollTo(0,0)}function render(){nav.innerHTML=['Home','Products','Orders','Stock','Settings'].map(p=>'<button class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+p+'</button>').join('');let h='<p class="notice">DEMO · Local sample data · Not connected to customer app</p>';if(page==='Home'){h+='<h1>Dashboard</h1><div class="grid">'+[['Completed sales',money(orders.filter(o=>o.status==='Completed').reduce((s,o)=>s+o.total,0))],['Pending orders',orders.filter(o=>o.status!=='Completed').length],['Products',products.length],['Low stock',products.filter(p=>p.stock<5).length]].map(([a,b])=>'<div class="card"><small>'+a+'</small><div class="value">'+b+'</div></div>').join('')+'</div><h2>Recent orders</h2>'+orderList()}else if(page==='Products'){h+='<div class="line"><h1>Products</h1><button class="primary" onclick="edit(0)">+ Add product</button></div>'+products.map(p=>'<div class="card">'+photoMarkup(p.photo)+'<div class="line"><h3>'+esc(p.name)+'</h3><button onclick="edit('+p.id+')">Edit</button></div><p>Retail '+money(p.price)+' · Cost '+money(p.cost)+'</p><div class="value">'+money(p.price-p.cost)+' <small>unit margin</small></div></div>').join('')}else if(page==='Orders'){h+='<h1>Orders</h1>'+orderList()}else if(page==='Stock'){h+='<h1>Inventory</h1>'+products.map(p=>'<div class="card line"><div><h3>'+esc(p.name)+'</h3><small>'+p.stock+' units</small></div><div><button onclick="stock('+p.id+',-1)">−</button> <button onclick="stock('+p.id+',1)">+</button></div></div>').join('')}else{h+='<h1>Settings</h1><div class="card"><h3>Holy Smokes</h3><p>Miami Springs</p><p>Demo only. Secure login and synchronization will be added before real use.</p></div>'}app.innerHTML=h}function orderList(){return orders.map(o=>'<div class="card"><div class="line"><h3>Order #'+o.id+'</h3><strong>'+money(o.total)+'</strong></div><label>Status</label><select onchange="statusOrder('+o.id+',this.value)">'+['Received','Preparing','Ready','Completed'].map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div>').join('')}function statusOrder(id,s){orders.find(o=>o.id===id).status=s;save();render()}function stock(id,n){let p=products.find(p=>p.id===id);p.stock=Math.max(0,p.stock+n);save();render()}function photoMarkup(photo){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo||'')?'<img alt="Product photo" src="'+photo+'" style="width:100%;height:150px;object-fit:contain;background:#091322;border-radius:12px;margin-bottom:10px">':'<div style="padding:18px;text-align:center;color:#9eb3ce;background:#091322;border-radius:12px;margin-bottom:10px">No photo</div>'}function resizePhoto(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,640/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.7))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid image'))};img.src=url})}function edit(id){let p=products.find(p=>p.id===id)||{name:'',cost:0,price:0,stock:0};app.innerHTML='<button onclick="go(\'Products\')">← Products</button><h1>'+ (id?'Edit product':'New product')+'</h1><form id="editor"><label>Product photo</label><div id="photoPreview"></div><input id="photoFile" type="file" accept="image/*"><button type="button" id="removePhoto">Remove photo</button><p id="photoStatus" class="muted"></p><label>Name</label><input name="name" required value="'+esc(p.name)+'"><label>Wholesale cost ($)</label><input name="cost" type="number" min="0" step=".01" required value="'+p.cost+'"><label>Retail price ($)</label><input name="price" type="number" min="0" step=".01" required value="'+p.price+'"><label>Stock</label><input name="stock" type="number" min="0" step="1" required value="'+p.stock+'"><button class="primary">Save product</button></form>';let photo=p.photo||'',busy=false;const preview=()=>document.getElementById('photoPreview').innerHTML=photoMarkup(photo);preview();document.getElementById('removePhoto').onclick=()=>{photo='';document.getElementById('photoFile').value='';preview()};document.getElementById('photoFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;busy=true;const msg=document.getElementById('photoStatus');msg.textContent='Loading photo…';try{photo=await resizePhoto(file);preview();msg.textContent='Photo ready'}catch(err){msg.textContent='Unable to open photo. Try JPG or PNG.'}finally{busy=false}};document.getElementById('editor').onsubmit=e=>{e.preventDefault();if(busy)return;let f=new FormData(e.target),v={photo,id:id||Date.now(),name:f.get('name'),cost:Number(f.get('cost')),price:Number(f.get('price')),stock:Number(f.get('stock'))};if(id)products=products.map(x=>x.id===id?v:x);else products.push(v);save();go('Products')}}render();</script></body></html>
+const initial=[{id:1,name:'Water bottle',cost:3,price:9.99,stock:24},{id:2,name:'USB cable',cost:2,price:7.99,stock:12},{id:3,name:'Notebook',cost:2,price:5.99,stock:4}];let products=initial,orders=[{id:1001,total:17.98,status:'Received'},{id:1002,total:9.99,status:'Preparing'}];try{products=JSON.parse(localStorage.getItem('hmProducts'))||initial;orders=JSON.parse(localStorage.getItem('hmOrders'))||orders}catch(e){}let page='Home';const app=document.getElementById('app'),nav=document.getElementById('nav');const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>'$'+Number(n).toFixed(2);function save(){try{localStorage.setItem('hmProducts',JSON.stringify(products));localStorage.setItem('hmOrders',JSON.stringify(orders))}catch(e){alert('Device storage is full. Changes may not persist.')}}function go(p){page=p;render();window.scrollTo(0,0)}function render(){nav.innerHTML=['Home','Products','Orders','Stock','Settings'].map(p=>'<button class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+p+'</button>').join('');let h='<p class="notice">DEMO · Local sample data · Not connected to customer app</p>';if(page==='Home'){h+='<h1>Dashboard</h1><div class="grid">'+[['Completed sales',money(orders.filter(o=>o.status==='Completed').reduce((s,o)=>s+o.total,0))],['Pending orders',orders.filter(o=>o.status!=='Completed').length],['Products',products.length],['Low stock',products.filter(p=>p.stock<5).length]].map(([a,b])=>'<div class="card"><small>'+a+'</small><div class="value">'+b+'</div></div>').join('')+'</div><h2>Recent orders</h2>'+orderList()}else if(page==='Products'){h+='<div class="line"><h1>Products</h1><button class="primary" onclick="edit(0)">+ Add product</button></div>'+products.map(p=>'<div class="card">'+photoMarkup(p.photo)+'<div class="line"><h3>'+esc(p.name)+'</h3><button onclick="edit('+p.id+')">Edit</button></div><p>Retail '+money(p.price)+' · Cost '+money(p.cost)+'</p><div class="value">'+money(p.price-p.cost)+' <small>unit margin</small></div></div>').join('')}else if(page==='Orders'){h+='<h1>Orders</h1>'+orderList()}else if(page==='Stock'){h+='<h1>Inventory</h1>'+products.map(p=>'<div class="card line"><div><h3>'+esc(p.name)+'</h3><small>'+p.stock+' units</small></div><div><button onclick="stock('+p.id+',-1)">−</button> <button onclick="stock('+p.id+',1)">+</button></div></div>').join('')}else{h+='<h1>Settings</h1><div class="card"><h3>Holy Smokes</h3><p>Miami Springs</p><p>Demo only. Secure login and synchronization will be added before real use.</p></div>'}app.innerHTML=h}function orderList(){return orders.map(o=>'<div class="card"><div class="line"><h3>Order #'+o.id+'</h3><strong>'+money(o.total)+'</strong></div><label>Status</label><select onchange="statusOrder('+o.id+',this.value)">'+['Received','Preparing','Ready','Completed'].map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select></div>').join('')}function statusOrder(id,s){orders.find(o=>o.id===id).status=s;save();render()}function stock(id,n){let p=products.find(p=>p.id===id);p.stock=Math.max(0,p.stock+n);save();render()}function photoMarkup(photo){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo||'')?'<img alt="Product photo" src="'+photo+'" style="width:100%;height:150px;object-fit:contain;background:#091322;border-radius:12px;margin-bottom:10px">':'<div style="padding:18px;text-align:center;color:#9eb3ce;background:#091322;border-radius:12px;margin-bottom:10px">No photo</div>'}function resizePhoto(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,640/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.7))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid image'))};img.src=url})}function edit(id){let p=products.find(p=>p.id===id)||{name:'',cost:0,price:0,stock:0};app.innerHTML='<button onclick="go(\'Products\')">← Products</button><h1>'+ (id?'Edit product':'New product')+'</h1><form id="editor"><label>Product photo</label><div id="photoPreview"></div><input id="photoFile" type="file" accept="image/*"><button type="button" id="removePhoto">Remove photo</button><p id="photoStatus" class="muted"></p><label>Name</label><input name="name" required value="'+esc(p.name)+'"><label>Wholesale cost ($)</label><input name="cost" type="number" min="0" step=".01" required value="'+p.cost+'"><label>Retail price ($)</label><input name="price" type="number" min="0" step=".01" required value="'+p.price+'"><label>Stock</label><input name="stock" type="number" min="0" step="1" required value="'+p.stock+'"><button class="primary">Save product</button></form>';let photo=p.photo||'',busy=false;const preview=()=>document.getElementById('photoPreview').innerHTML=photoMarkup(photo);preview();document.getElementById('removePhoto').onclick=()=>{photo='';document.getElementById('photoFile').value='';preview()};document.getElementById('photoFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;busy=true;const msg=document.getElementById('photoStatus');msg.textContent='Loading photo…';try{photo=await resizePhoto(file);preview();msg.textContent='Photo ready'}catch(err){msg.textContent='Unable to open photo. Try JPG or PNG.'}finally{busy=false}};document.getElementById('editor').onsubmit=e=>{e.preventDefault();if(busy)return;let f=new FormData(e.target),v={photo,id:id||Date.now(),name:f.get('name'),cost:Number(f.get('cost')),price:Number(f.get('price')),stock:Number(f.get('stock'))};if(id)products=products.map(x=>x.id===id?v:x);else products.push(v);save();go('Products')}}render();</script>
+<script>
+const demoItems = [
+  {name:'Water bottle', price:9.99},
+  {name:'USB cable', price:7.99},
+  {name:'Notebook', price:5.99}
+];
+let demoCart = {};
+const previousRender = render;
+
+render = function(){
+  previousRender();
+
+  const tab = document.createElement('button');
+  tab.textContent = 'Register';
+  tab.className = page === 'Register' ? 'active' : '';
+  tab.onclick = () => go('Register');
+  nav.insertBefore(tab, nav.children[1]);
+
+  if(page === 'Register') drawRegister();
+};
+
+function demoQty(i,n){
+  demoCart[i] = Math.max(0,(demoCart[i]||0)+n);
+  drawRegister();
+}
+
+function drawRegister(){
+  let total = 0;
+  let h = '<p class="notice">POS DEMO · No real payments</p>';
+  h += '<h1>Register</h1><div class="grid">';
+
+  demoItems.forEach((p,i)=>{
+    h += `<div class="card">
+      <h3>${p.name}</h3>
+      <div class="value">${money(p.price)}</div>
+      <button onclick="demoQty(${i},1)">+ Add</button>
+    </div>`;
+  });
+
+  h += '</div><h2>Current sale</h2>';
+
+  demoItems.forEach((p,i)=>{
+    let q = demoCart[i] || 0;
+    if(!q) return;
+    total += q*p.price;
+    h += `<div class="card">
+      <h3>${p.name}</h3>
+      <div class="line">
+        <button onclick="demoQty(${i},-1)">−</button>
+        <strong>${q}</strong>
+        <button onclick="demoQty(${i},1)">+</button>
+        <strong>${money(q*p.price)}</strong>
+      </div>
+    </div>`;
+  });
+
+  h += `<div class="card">
+    <small>Demo total</small>
+    <div class="value">${money(total)}</div>
+    <button class="primary" onclick="finishDemo()">
+      Simulate sale
+    </button>
+    <button onclick="demoCart={};drawRegister()">
+      Clear
+    </button>
+  </div>`;
+
+  app.innerHTML = h;
+}
+
+function finishDemo(){
+  if(!Object.values(demoCart).some(q=>q>0)) return;
+  demoCart = {};
+  drawRegister();
+  alert('Demo completed. No payment processed.');
+}
+
+render();
+</script>
+</body></html>
