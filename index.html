@@ -95,4 +95,7 @@ function finishDemo(){
 
 render();
 </script>
-</body></html>
+<script>
+const renderBeforePayments=render;
+render=function(){renderBeforePayments();const b=document.createElement('button');b.textContent='Payments';b.className=page==='Payments'?'active':'';b.onclick=()=>go('Payments');nav.insertBefore(b,nav.lastElementChild);if(page==='Payments'){app.innerHTML='<p class="notice">DEMO ONLY · No real payments or bank connection</p><h1>Payments</h1><div class="grid"><div class="card"><small>Sample payments</small><div class="value">$485.00</div></div><div class="card"><small>Sample pending payout</small><div class="value">$320.00</div></div></div><div class="card"><h3>Bank account</h3><p>Not connected · No bank details collected</p></div><div class="card"><h3>Payment methods</h3><p>Cash at pickup · Preview</p><p>Pay in store · Preview</p><p>Cards and digital wallets · Not available</p></div><div class="card"><h3>Transaction history</h3><p>Sample transaction #1001 · $17.98 · Simulated</p><p>Refunds · Not available in preview</p></div>';}};render();
+</script></body></html>
