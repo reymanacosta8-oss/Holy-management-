@@ -7,10 +7,26 @@ const demoItems = [
   {name:'Notebook', price:5.99}
 ];
 let demoCart = {};
+let registerEnabled = true;
+try { registerEnabled = localStorage.getItem('hmRegisterEnabled') !== 'false'; } catch(e) {}
+function toggleRegister(enabled){
+  registerEnabled = enabled;
+  try { localStorage.setItem('hmRegisterEnabled', String(enabled)); } catch(e) { alert('Setting could not be saved on this device.'); }
+  if(!enabled){ demoCart = {}; if(page === 'Register') page = 'Home'; }
+  render();
+}
 const previousRender = render;
 
 render = function(){
+  if(page === 'Register' && !registerEnabled) page = 'Home';
   previousRender();
+  if(page === 'Settings') {
+    const panel = document.createElement('div');
+    panel.className = 'card';
+    panel.innerHTML = '<h3>Optional features</h3><label class="line"><span>Enable Register (POS)</span><input style="width:22px;height:22px" type="checkbox" '+(registerEnabled?'checked':'')+' onchange="toggleRegister(this.checked)"></label><p>Turn off to hide the register and keep using your existing checkout system. This setting is saved on this device.</p>';
+    app.appendChild(panel);
+  }
+  if(!registerEnabled) return;
 
   const tab = document.createElement('button');
   tab.textContent = 'Register';
