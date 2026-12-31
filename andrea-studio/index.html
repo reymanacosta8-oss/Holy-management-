@@ -372,13 +372,21 @@ async function requireStudioMFA(){
   help.textContent='Configura la doble autenticación. Escanea el código con tu aplicación de autenticación. Si estás en el mismo teléfono, usa la clave de configuración manual.';
   const pic=document.createElement('img');pic.alt='Código QR privado para configurar la autenticación';pic.src=enrollment.totp.qr_code;setup.append(pic);
   const details=document.createElement('details'),summary=document.createElement('summary'),secret=document.createElement('code');summary.textContent='Mostrar clave manual';secret.textContent=enrollment.totp.secret;details.append(summary,secret);setup.append(details);
- }else{help.textContent='Abre tu aplicación de autenticación e introduce el código actual.'}
+ }else{help.textContent='Abre Contraseñas o la app de autenticación donde configuraste Andrea Studio. Selecciona la cuenta con la que acabas de iniciar sesión e introduce su código actual de seis dígitos.'}
  const select=document.createElement('select');select.setAttribute('aria-label','Autenticador');for(const f of factors){const o=document.createElement('option');o.value=f.id;o.textContent=f.friendly_name||'Autenticador';select.append(o)}if(factors.length>1)setup.prepend(select);
  securityModal.showModal();
  try{await new Promise((resolve,reject)=>{
  let busy=false,done=false;function finish(ok){if(done)return;done=true;securityModal.oncancel=null;securityModal.close();if(ok)resolve();else reject(Error('Acceso cancelado.'))}
  cancel.onclick=()=>{if(!busy)finish(false)};securityModal.oncancel=e=>{e.preventDefault();if(!busy)finish(false)};
- form.onsubmit=async e=>{e.preventDefault();if(busy||!/^[0-9]{6}$/.test(code.value))return;busy=true;cancel.disabled=true;form.querySelector('button').disabled=true;status.textContent='Verificando…';try{const factorId=select.value||factors[0].id;const ch=await db.auth.mfa.challenge({factorId});if(ch.error)throw ch.error;const v=await db.auth.mfa.verify({factorId,challengeId:ch.data.id,code:code.value});if(v.error)throw v.error;const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(assurance.error||assurance.data.currentLevel!=='aal2')throw Error('No se pudo comprobar la sesión de doble autenticación.');finish(true)}catch(e){status.textContent='No se pudo verificar el código. Comprueba el autenticador e inténtalo otra vez.';code.value='';code.focus()}finally{busy=false;cancel.disabled=false;form.querySelector('button').disabled=false}}});
+ form.onsubmit=async e=>{e.preventDefault();if(busy||!/^[0-9]{6}$/.test(code.value))return;busy=true;cancel.disabled=true;form.querySelector('button').disabled=true;status.textContent='Verificando…';try{const factorId=select.value||factors[0].id;const ch=await db.auth.mfa.challenge({factorId});if(ch.error)throw ch.error;const v=await db.auth.mfa.verify({factorId,challengeId:ch.data.id,code:code.value});if(v.error)throw v.error;const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(assurance.error||assurance.data.currentLevel!=='aal2')throw Error('No se pudo comprobar la sesión de doble autenticación.');finish(true)}catch(e){if (e.code === 'mfa_verification_failed' || e.code === 'mfa_challenge_expired') {
+  status.textContent = 'El código no se aceptó. Abre la entrada de Andrea Studio en tu autenticador y usa el código nuevo de esa cuenta.';
+  code.value = '';
+} else if (e.code === 'over_request_rate_limit' || e.status === 429) {
+  status.textContent = 'Hubo demasiados intentos. Espera un momento antes de volver a verificar.';
+} else {
+  status.textContent = 'No pudimos completar la verificación. Comprueba la conexión o cancela e inicia sesión de nuevo.';
+}
+code.focus()}finally{busy=false;cancel.disabled=false;form.querySelector('button').disabled=false}}});
  }catch(e){if(enrollment)try{await db.auth.mfa.unenroll({factorId:enrollment.id})}catch{}throw e}finally{securityModal.replaceChildren();enrollment=null}
 }
 let securityClock=null,securityLast=0,securityLastServer=0,securityCheck=false,securityLocking=false;
