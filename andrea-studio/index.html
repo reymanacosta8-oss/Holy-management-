@@ -53,6 +53,16 @@
 @media(prefers-reduced-motion:no-preference) {
   [data-falcon-state="working"] .falcon-attentive { animation:falcon-breathe 2.4s ease-in-out infinite alternate; }
   @keyframes falcon-breathe { from { transform:scale(1.03); } to { transform:scale(1.08) translateY(-1%); } }
+  :is([data-falcon-state="idle"], #andreaAssistant:not([data-falcon-state])) .falcon-avatar::before { animation:falcon-idle 7s ease-in-out infinite; transform-origin:50% 75%; }
+  @keyframes falcon-idle {
+    0%, 22%, 80%, 100% { transform:rotate(0); }
+    32% { transform:translateY(4%) rotate(7deg); }
+    47% { transform:translateY(-2%) rotate(-3deg); }
+    60% { transform:rotate(-5deg) translateX(-2%); }
+  }
+  [data-falcon-state="speaking"] .falcon-attentive { opacity:1; animation:falcon-speak .8s ease-in-out infinite alternate; }
+  @keyframes falcon-speak { from { transform:rotate(-2deg); } to { transform:translateY(1%) rotate(2deg); } }
+
 }
 @media(prefers-reduced-motion:reduce) { .falcon-avatar::before,.falcon-avatar>span { transition:none; } }
 #andreaAssistant .falcon-avatar { display:block; width:clamp(72px,22vw,140px); margin:0 auto 8px; }
