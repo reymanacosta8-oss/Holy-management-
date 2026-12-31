@@ -3,7 +3,7 @@
   <div class="senu-popover">
     <h2>Senu</h2><button id="senuOpenAlerts" type="button">Ver notificaciones</button>
   <form id="andreaAssistantSettings">
-    <h3>Automatizaciones</h3><label class="senu-toggle"><input type="checkbox" name="autoMessages"> Responder mensajes automáticamente</label><label class="senu-toggle"><input type="checkbox" name="autoCalls"> Contestar llamadas sin respuesta</label>
+    <h3>Automatizaciones</h3><label class="senu-toggle"><input type="checkbox" name="autoMessages"> Responder mensajes automáticamente</label>
     
     <label>Agendar citas<select name="mode">
       <option value="request">Con solicitud de aprobación</option>
@@ -168,7 +168,7 @@ const assistantForm = $('andreaAssistantForm');
 const assistantSettings = $('andreaAssistantSettings');
 const settingsStatus = $('andreaAssistantSettingsStatus');
 const assistantDefault = {
-  mode: 'automatic', autoMessages: false, autoCalls: false, guidelines: '', days: [1, 2, 3, 4, 5],
+  mode: 'automatic', autoMessages: false, guidelines: '', days: [1, 2, 3, 4, 5],
   start: '09:00', end: '17:00', blocked: [],
 };
 let assistantPreferences = assistantDefault;
@@ -198,7 +198,6 @@ db.auth.onAuthStateChange((event, session) => {
   const controls = assistantSettings.elements;
   controls.mode.value = assistantPreferences.mode === 'automatic' ? 'automatic' : 'request';
   controls.autoMessages.checked = assistantPreferences.autoMessages === true;
-  controls.autoCalls.checked = assistantPreferences.autoCalls === true;
   controls.guidelines.value = assistantPreferences.guidelines;
   controls.start.value = assistantPreferences.start;
   controls.end.value = assistantPreferences.end;
@@ -240,7 +239,6 @@ assistantSettings.addEventListener('submit', async event => {
   const settings = {
     mode: controls.mode.value,
     autoMessages: controls.autoMessages.checked,
-    autoCalls: controls.autoCalls.checked,
     guidelines: controls.guidelines.value.trim(),
     days: fields.getAll('days').map(Number),
     start: controls.start.value,
