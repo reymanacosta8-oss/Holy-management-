@@ -26,8 +26,8 @@
 @media(prefers-reduced-motion:reduce) { .falcon-avatar::before,.falcon-avatar>span { transition:none; } }
 
 *{box-sizing:border-box}body{margin:0;background:#f4efe6;color:#292725;font:16px system-ui,sans-serif}header,main{width:min(calc(100% - 32px),860px);margin:auto}header{padding:25px 0 13px;border-bottom:1px solid #cfbfae;display:flex;justify-content:space-between;align-items:center;gap:10px}header strong{font:24px Georgia,serif}header span{font-size:12px;color:#5d5248}main{padding:23px 0 35px}h1,h2{font-family:Georgia,serif;font-weight:400;margin:0}h1{font-size:clamp(38px,7vw,60px);margin-bottom:20px}h2{font-size:34px}p{line-height:1.5}section{background:#fffcf7;border:1px solid #d7c6b3;border-radius:14px;padding:clamp(15px,5vw,30px)}.hero{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;margin-bottom:20px}.falcon-avatar{width:100%}.hero p{margin:7px 0 0}label{display:grid;gap:7px;margin-top:14px}textarea,select{font:inherit;border:1px solid #a99989;border-radius:8px;padding:10px;color:inherit;background:white;width:100%}button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid #781f2d;border-radius:20px;background:transparent;color:#781f2d;cursor:pointer}button[type=submit]{background:#781f2d;color:white;margin-top:14px}button:disabled{opacity:.65}.choices{display:flex;flex-wrap:wrap;gap:7px}#result{padding:12px;background:#f4efe6;border-radius:8px;white-space:pre-wrap}@media(max-width:480px){.hero{gap:12px}h2{font-size:29px}}
-.hero{display:flex;flex-direction:column-reverse;text-align:center;gap:10px}.hero .falcon-avatar{width:min(59vw,235px)}.choices{justify-content:center}.voice-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}</style></head><body><header><strong>Andrea Studio</strong><span>Demostración del panel privado</span></header><main><h1>Clientes y visitas</h1><section id="demo"><div class="hero"><div><h2>Halcón</h2><p>Asistente de Andrea</p><p id="status" role="status">En reposo</p></div><div class="falcon-avatar" role="img" aria-label="Halcón"><span class="falcon-attentive"></span><span class="falcon-finished"></span></div></div>
-<form><div class="choices"><button type="button" data-task="sms">Responder SMS</button><button type="button" data-task="visit">Agenda de citas</button><button type="button" data-task="call">Contestadora</button></div><label>Confirmación de visitas<select><option value="automatic" selected>Automática según disponibilidad</option><option value="request">Con solicitud para Andrea</option></select></label><div class="voice-controls"><button id="speak" type="button">Hablar con Halcón</button><button id="hear" type="button" disabled>Escuchar respuesta</button></div></form><p id="result" hidden></p></section></main>
+.hero{display:flex;flex-direction:column-reverse;text-align:center;gap:10px}.hero .falcon-avatar{width:min(59vw,235px)}.choices{justify-content:center}.voice-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}</style></head><body><header><strong>Andrea Studio</strong><span>Demostración del panel privado</span></header><main><h1>Clientes y visitas</h1><section id="demo"><div class="hero"><div><h2>Senu</h2><p>Asistente de Andrea</p><p id="status" role="status">En reposo</p></div><div class="falcon-avatar" role="img" aria-label="Senu"><span class="falcon-attentive"></span><span class="falcon-finished"></span></div></div>
+<form><div class="choices"><button type="button" data-task="sms">Responder SMS</button><button type="button" data-task="visit">Agenda de citas</button><button type="button" data-task="call">Contestadora</button></div><label>Confirmación de visitas<select><option value="automatic" selected>Automática según disponibilidad</option><option value="request">Con solicitud para Andrea</option></select></label><div class="voice-controls"><button id="speak" type="button">Hablar con Senu</button><button id="hear" type="button" disabled>Escuchar respuesta</button></div></form><p id="result" hidden></p></section></main>
 <script>
 const panel=document.querySelector('#demo');
 const status=panel.querySelector('#status');
@@ -66,7 +66,7 @@ function run(task, aloud=false){
   const messages={
     sms:'Ejemplo de SMS. Hola, gracias por tu interés en la propiedad. ¿Qué días y horarios te vienen bien para visitarla?',
     visit:'Ejemplo de cita. Pediría la propiedad y las fechas preferidas. '+next,
-    call:'Ejemplo de llamada. Hola, soy Halcón, el asistente virtual de Andrea. ¿Me dices tu nombre, la propiedad que te interesa y cuándo podrías visitarla? '+next
+    call:'Ejemplo de llamada. Hola, soy Senu, el asistente virtual de Andrea. ¿Me dices tu nombre, la propiedad que te interesa y cuándo podrías visitarla? '+next
   };
   setTimeout(()=>{
     result.textContent=messages[task];
@@ -83,7 +83,7 @@ function stopListening(){
   clearTimeout(listenTimer);
   const previous=activeRecognition;
   activeRecognition=null;
-  speak.textContent='Hablar con Halcón';
+  speak.textContent='Hablar con Senu';
   if(previous){try{previous.abort();}catch{}}
 }
 speak.addEventListener('click',()=>{
