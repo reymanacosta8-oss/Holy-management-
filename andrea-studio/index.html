@@ -53,6 +53,17 @@
 #andreaAssistant { position:fixed; left:var(--senu-x,max(16px,env(safe-area-inset-left))); top:var(--senu-y,calc(20px + env(safe-area-inset-top))); z-index:110; margin:0; }
 #andreaAssistant > summary { display:grid; place-items:center; width:64px; height:64px; margin-left:auto; border:1px solid #af896c; border-radius:50%; background:#f5e8db; box-shadow:0 4px 16px #29272530; cursor:pointer; list-style:none; }
 #andreaAssistant > summary::-webkit-details-marker { display:none; }
+/* Saludo de entrada, discreto y sin audio. */
+#snWelcome{position:fixed;z-index:109;display:flex;align-items:center;gap:9px;width:max-content;max-width:min(258px,calc(100vw - 24px));margin:0;padding:12px 10px 12px 15px;border:1px solid #ffffffb0;border-radius:20px;background:rgba(255,255,255,.88);color:#292725;box-shadow:0 6px 24px #261b2319;backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;animation:snWelcomeArrive .3s ease-out}
+#snWelcome span{flex:1;min-width:0;overflow-wrap:break-word}
+#snWelcome button{width:32px;height:32px;min-width:32px;margin:0;padding:0;border:0;border-radius:50%;background:#29272509;color:#5e4f50;font:22px/32px system-ui;text-align:center;box-shadow:none}
+#snWelcome::before{content:"";position:absolute;width:10px;height:10px;z-index:-1;background:#ffffffeb;transform:rotate(45deg)}
+#snWelcome[data-side=right]::before{left:-5px;top:calc(50% - 5px)}
+#snWelcome[data-side=left]::before{right:-5px;top:calc(50% - 5px)}
+#snWelcome[data-side=below]::before{top:-5px;left:calc(50% - 5px)}
+#snWelcome[data-side=above]::before{bottom:-5px;left:calc(50% - 5px)}
+@keyframes snWelcomeArrive{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){#snWelcome{animation:none}}
 #andreaAssistant > summary {position:relative;touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 #andreaAssistant > summary:active{cursor:grabbing}
 #andreaAssistant > summary *{pointer-events:none!important;-webkit-user-drag:none}
@@ -178,7 +189,7 @@ async function openStudioSession(user,resumeAt=null) {
   if(sessions.error || !Array.isArray(sessions.data) || !sessions.data.some(item=>item.current_device)) {
     throw Error('Verifica tu acceso de nuevo.');
   }
-}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v651';$('status').hidden=true;setTimeout(()=>{snDuePoll();snNewsPoll();const u=new URL(location.href);if(u.searchParams.get('senu')==='news'&&isOwner()&&!$('studio').hidden){u.searchParams.delete('senu');history.replaceState(null,'',u.href);assistantPanel.open=true;setTimeout(()=>{if(snDialog.open)snLRun(snNewsShow)},280)}},300);
+}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v652';$('status').hidden=true;setTimeout(()=>{snDuePoll();snNewsPoll();const u=new URL(location.href);if(u.searchParams.get('senu')==='news'&&isOwner()&&!$('studio').hidden){u.searchParams.delete('senu');history.replaceState(null,'',u.href);assistantPanel.open=true;setTimeout(()=>{if(snDialog.open)snLRun(snNewsShow)},280)}else snWelcomeShow()},300);
 }
 async function failStudioEntry(error) {
   forgetStudioActivity();
@@ -341,6 +352,45 @@ function paintSenuUnread(count) {
 const assistantPanel = $('andreaAssistant');
 const senuHandle = assistantPanel.querySelector(':scope > summary');
 const senuPositionKey = () => 'andrea-senu-position:' + store + ':' + account;
+const snWelcome=document.createElement('aside');snWelcome.id='snWelcome';snWelcome.hidden=true;snWelcome.setAttribute('aria-label','Saludo de Senu');
+const snWelcomeText=document.createElement('span');snWelcomeText.setAttribute('role','status');snWelcomeText.setAttribute('aria-live','polite');
+const snWelcomeClose=document.createElement('button');snWelcomeClose.type='button';snWelcomeClose.textContent='×';snWelcomeClose.setAttribute('aria-label','Cerrar saludo');
+snWelcome.append(snWelcomeText,snWelcomeClose);document.body.append(snWelcome);
+let snWelcomeTimer=0,snWelcomeHiddenAt=0,snWelcomeLastAt=0;
+const snWelcomeKey=()=> 'andrea-senu-welcome-v1:'+store+':'+account;
+function snWelcomeVariants(name,period){const n=name?', '+name:'';return [
+ period+n+'. ¿Organizamos tu día?',
+ 'Qué gusto verte'+n+'. Estoy listo para ayudarte.',
+ 'Bienvenida de nuevo'+n+'. ¿Por dónde empezamos?',
+ 'Hola'+n+'. Vamos a darle forma a tus planes.',
+ 'Aquí estoy'+n+'. ¿Revisamos tu agenda?',
+ 'Todo listo para empezar'+n+'. Cuenta conmigo.',
+ 'Un nuevo momento para avanzar'+n+'. ¿Qué necesitas?',
+ 'A tu disposición'+n+'. ¿Vemos los pendientes?',
+ 'Qué bien que estés aquí'+n+'. ¿En qué trabajamos?',
+ 'Volvemos al trabajo'+n+'. Estoy listo para acompañarte.'
+ ]}
+function snWelcomeHide(){clearTimeout(snWelcomeTimer);snWelcome.hidden=true;snWelcomeText.textContent=''}
+function snWelcomePosition(){
+ if(snWelcome.hidden)return;const r=senuHandle.getBoundingClientRect(),w=snWelcome.offsetWidth,h=snWelcome.offsetHeight,edge=12,gap=10;
+ const right=r.right+gap+w<=innerWidth-edge,left=r.left-gap-w>=edge;
+ let x=right?r.right+gap:left?r.left-gap-w:Math.max(edge,Math.min(innerWidth-w-edge,r.left+(r.width-w)/2)),y;
+ if(right||left){y=Math.max(edge,Math.min(innerHeight-h-edge,r.top+(r.height-h)/2));snWelcome.dataset.side=right?'right':'left'}else{const below=r.bottom+gap+h<=innerHeight-edge;y=below?r.bottom+gap:Math.max(edge,r.top-h-gap);snWelcome.dataset.side=below?'below':'above'}
+ snWelcome.style.left=x+'px';snWelcome.style.top=y+'px';
+}
+function snWelcomeShow(){
+ if(!account||!isOwner()||$('studio').hidden||$('studio').inert||assistantPanel.hidden||assistantPanel.open||document.hidden||document.querySelector('dialog[open]'))return;
+ if(Date.now()-snWelcomeLastAt<8000)return;
+ let idx=0;try{const old=Number(localStorage.getItem(snWelcomeKey())||0);idx=Number.isInteger(old)&&old>=0?old%10:0;localStorage.setItem(snWelcomeKey(),String((idx+1)%10))}catch{idx=Math.floor(Math.random()*10)}
+ const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(new Date()));
+ const period=hour<12?'Buenos días':hour<19?'Buenas tardes':'Buenas noches';
+ snWelcomeLastAt=Date.now();clearTimeout(snWelcomeTimer);snWelcome.hidden=false;snWelcomeText.textContent=snWelcomeVariants(snPersonalOwner(),period)[idx];snWelcomePosition();
+ snWelcomeTimer=setTimeout(snWelcomeHide,8000);
+}
+snWelcomeClose.onclick=snWelcomeHide;
+window.addEventListener('resize',snWelcomePosition);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){snWelcomeHiddenAt=Date.now();snWelcomeHide()}else if(snWelcomeHiddenAt&&Date.now()-snWelcomeHiddenAt>=60000){snWelcomeHiddenAt=0;setTimeout(snWelcomeShow,500)}});
+
 let senuDrag = null;
 let senuSuppressClick = false;
 
@@ -356,6 +406,7 @@ function placeSenu(x, y) {
   };
   assistantPanel.style.setProperty('--senu-x', position.x + 'px');
   assistantPanel.style.setProperty('--senu-y', position.y + 'px');
+  if(!snWelcome.hidden)snWelcomePosition();
   return position;
 }
 
@@ -379,6 +430,7 @@ function moveSenuIcon(id,point,event){
  if(!d||d.id!==id)return;
  const dx=point.clientX-d.x,dy=point.clientY-d.y;
  if(!d.moved&&Math.hypot(dx,dy)<6)return;
+ snWelcomeHide();
  if(event.cancelable)event.preventDefault();
  d.moved=true;
  d.position=placeSenu(d.left+dx,d.top+dy);
@@ -512,6 +564,7 @@ snDialog.addEventListener('cancel',e=>{e.preventDefault();closeSenu()});
 snDialog.addEventListener('close',()=>{if(!snDialog.open){++snTurn;snEndChat();assistantPanel.open=false}});
 window.addEventListener('resize', restoreSenuPosition);
 assistantPanel.addEventListener('toggle',()=>{
+  if(assistantPanel.open)snWelcomeHide();
   if(!assistantPanel.open||assistantPanel.hidden){
     if(snDialog.open)snDialog.close();
     showSenuView();
@@ -1707,6 +1760,7 @@ db.auth.onAuthStateChange((event, session) => {
   assistantBlocked = [...assistantPreferences.blocked];
   paintAssistantDates();
   if (!session) {
+    snWelcomeHide();
     assistantPanel.hidden = true;
     assistantPanel.open = false;
     snEndChat();
@@ -1917,7 +1971,7 @@ code.focus()}finally{busy=false;cancel.disabled=false;form.querySelector('button
  }catch(e){if(enrollment)try{await db.auth.mfa.unenroll({factorId:enrollment.id})}catch{}throw e}finally{securityModal.replaceChildren();enrollment=null}
 }
 let securityClock=null,securityLast=0,securityLastServer=0,securityCheck=false,securityLocking=false;
-async function lockStudio(message){if(securityLocking)return;securityLocking=true;forgetStudioActivity();clearInterval(securityClock);$('studio').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();cloudDrafts=[];urls.forEach(x=>{if(x.url?.startsWith('blob:'))URL.revokeObjectURL(x.url)});urls=[];try{await Promise.race([db.auth.signOut({scope:'local'}),new Promise(ok=>setTimeout(ok,4000))])}finally{location.replace(location.href)}}
+async function lockStudio(message){if(securityLocking)return;securityLocking=true;snWelcomeHide();forgetStudioActivity();clearInterval(securityClock);$('studio').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();cloudDrafts=[];urls.forEach(x=>{if(x.url?.startsWith('blob:'))URL.revokeObjectURL(x.url)});urls=[];try{await Promise.race([db.auth.signOut({scope:'local'}),new Promise(ok=>setTimeout(ok,4000))])}finally{location.replace(location.href)}}
 function startSecurityClock(at){securityLast=at;rememberStudioActivity(at);securityLastServer=0;clearInterval(securityClock);securityClock=setInterval(inspectSecurityClock,15000);inspectSecurityClock()}
 function touchSecurity(){if(!account||securityLocking)return;if(Date.now()-securityLast>=15*60000){lockStudio('Sesión cerrada por inactividad.');return}securityLast=Date.now();rememberStudioActivity(securityLast)}
 for(const evt of ['pointerdown','keydown','touchstart','scroll'])window.addEventListener(evt,touchSecurity,{passive:true,capture:true});
