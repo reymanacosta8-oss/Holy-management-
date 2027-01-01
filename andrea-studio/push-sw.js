@@ -30,10 +30,11 @@ self.addEventListener('message',event=>{
 });
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
+ if(data.kind==='senu-news'&&/^\d{4}-\d{2}-\d{2}$/.test(data.date||'')){event.waitUntil(self.registration.showNotification('Senu · Informe inmobiliario',{body:'Tu resumen del mercado de hoy está disponible.',tag:'senu-news-'+data.date,data:{url:HOME+'&senu=news'}}));return}
  const show=self.registration.showNotification('Andrea Studio',{body:'Tienes una nueva solicitud.',...(uuid(data.inquiryId)?{tag:'andrea-'+data.inquiryId}:{}),data:{url:HOME}});
  const badge=uuid(data.inquiryId)?updateBadge({type:'push',id:data.inquiryId}).catch(()=>{}):Promise.resolve();
  event.waitUntil(Promise.all([show,badge]));
 });
 self.addEventListener('notificationclick',event=>{
- event.notification.close();event.waitUntil(clients.openWindow(new URL(HOME,self.registration.scope).href));
+ event.notification.close();const path=event.notification.data?.url===HOME+'&senu=news'?HOME+'&senu=news':HOME;event.waitUntil(clients.openWindow(new URL(path,self.registration.scope).href));
 });
