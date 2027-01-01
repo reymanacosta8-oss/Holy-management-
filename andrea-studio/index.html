@@ -178,7 +178,7 @@ async function openStudioSession(user,resumeAt=null) {
   if(sessions.error || !Array.isArray(sessions.data) || !sessions.data.some(item=>item.current_device)) {
     throw Error('Verifica tu acceso de nuevo.');
   }
-}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v649';$('status').hidden=true;
+}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v651';$('status').hidden=true;setTimeout(()=>{snDuePoll();snNewsPoll();const u=new URL(location.href);if(u.searchParams.get('senu')==='news'&&isOwner()&&!$('studio').hidden){u.searchParams.delete('senu');history.replaceState(null,'',u.href);assistantPanel.open=true;setTimeout(()=>{if(snDialog.open)snLRun(snNewsShow)},280)}},300);
 }
 async function failStudioEntry(error) {
   forgetStudioActivity();
@@ -320,7 +320,7 @@ async function snNewsPoll(){
 }
 async function snNewsShow(){
  if(!isOwner()||!account)return;if($('snLookupView').hidden)showSenuView('snLookupView',true);const g=++snLG,a=account,st=store;snLWait();snLR.replaceChildren();snLD.replaceChildren();snLSelected=null;snLForm=null;snLConfirmAction=null;snLRows=[];
- await snNewsPoll();if(!snLGuard(g,a,st))return;snLS.textContent='';const n=snNewsScope===st+':'+a?snNewsLatest:null;
+ const r=await db.from('andrea_senu_news').select('day,items,sources_ok,state').eq('store_id',st).eq('state','ready').order('day',{ascending:false}).limit(1).maybeSingle();if(!snLGuard(g,a,st))return;snLS.textContent='';if(r.error)return snAsk('No pude consultar el informe. Intenta de nuevo.',false);snNewsLatest=r.data;snNewsScope=st+':'+a;const n=r.data;
  if(!n){snAsk('Todavía no hay un informe disponible. El informe se prepara cada mañana a las ocho, hora de Miami.',false);return}
  snNewsMark();paintSenuUnread(snLastInquiryCount);snLText('Informe inmobiliario · '+n.day);
  for(const item of n.items||[]){let u;try{u=new URL(item.url);if(u.protocol!=='https:')continue}catch{continue}const block=document.createElement('div'),link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=String(item.title||'Ver noticia');const label=document.createElement('p');label.textContent=String(item.source||'')+' · '+String(item.date||'');block.append(label,link);snLD.append(block)}
