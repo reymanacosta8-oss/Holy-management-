@@ -46,7 +46,7 @@
 </div><div id="snHelpView" hidden>
 <form id="snHelpForm"><input id="snHelpInput" type="search" autocomplete="off" maxlength="240" aria-label="Pregunta sobre Andrea Studio" placeholder="¿Cómo publico una casa?" required><button type="submit" aria-label="Preguntar">↑</button></form>
 <div id="snHelpAnswer" role="status" hidden></div><div id="snHelpChoices"></div></div>
-<div id="senuAlertsView" hidden><div id="snInbox"></div><button type="button" id="snReadAll">Marcar todas como leídas</button></div></dialog>
+<div id="senuAlertsView" hidden><div id="snAgendaAlerts"></div><div id="snInbox"></div><button type="button" id="snReadAll">Marcar todas como leídas</button></div></dialog>
 </details>
 <style>
 
@@ -178,7 +178,7 @@ async function openStudioSession(user,resumeAt=null) {
   if(sessions.error || !Array.isArray(sessions.data) || !sessions.data.some(item=>item.current_device)) {
     throw Error('Verifica tu acceso de nuevo.');
   }
-}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v646';$('status').hidden=true;
+}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v647';$('status').hidden=true;
 }
 async function failStudioEntry(error) {
   forgetStudioActivity();
@@ -262,7 +262,7 @@ function syncAndreaBadge(read){if(!alertKnown||!isOwner()||!account)return;const
 function paintAlerts(){const read=alertRead(),n=alertRows.filter(x=>!read.has(x.id)).length;if(alertKnown){if(n)navigator.setAppBadge?.(n)?.catch(()=>{});else navigator.clearAppBadge?.()?.catch(()=>{});syncAndreaBadge(read)}$('andreaCount').hidden=!n;$('andreaCount').textContent=n>99?'99+':String(n);$('andreaBell').setAttribute('aria-label','Notificaciones: '+n+' sin leer');paintSenuUnread(n);const all=$('andreaReadAll');all.hidden=!n;all.onclick=()=>{const seen=alertRead();for(const row of alertRows)seen.add(row.id);try{localStorage.setItem(alertKey(),JSON.stringify([...seen]));$('andreaNotice').hidden=true;paintAlerts()}catch(e){$('andreaNotice').textContent='No se pudieron guardar las notificaciones leídas.';$('andreaNotice').hidden=false}};const list=$('andreaAlertList');list.replaceChildren();const unread=alertRows.filter(x=>!read.has(x.id));if(!unread.length)list.textContent='No tienes notificaciones nuevas.';for(const x of unread){const b=document.createElement('button');b.style.cssText='background:transparent;color:inherit;text-align:left;border:0;border-bottom:1px solid #ded8ce;padding:14px 4px';b.textContent=(read.has(x.id)?'':'●  ')+'Solicitud de '+x.name+' · '+new Date(x.created_at).toLocaleString();b.onclick=async()=>{ if(assistantPanel.open) closeSenu(); $('andreaAlerts').hidden=true;$('andreaBell').setAttribute('aria-expanded','false');$('chooseRealty').click();$('clientsNav').click();await loadInquiries();const card=document.getElementById('inquiry-'+x.id);if(card){const seen=alertRead();seen.add(x.id);try{localStorage.setItem(alertKey(),JSON.stringify([...seen]))}catch{}paintAlerts();card.scrollIntoView({behavior:'smooth',block:'center'});card.style.outline='2px solid #781f2d';setTimeout(()=>card.style.outline='',2500)}};list.append(b)}}
 async function pollAndreaAlerts(){if(!isOwner()||!account||$('studio').hidden||document.hidden||alertBusy)return;alertBusy=true;try{const rows=[];for(let offset=0;;offset+=500){const {data,error}=await db.from('andrea_inquiries').select('id,name,created_at').eq('store_id',store).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499);if(error)throw error;rows.push(...data);if(data.length<500)break}const read=alertRead(),fresh=rows.filter(x=>!read.has(x.id)&&(!alertKnown||!alertKnown.has(x.id)));alertRows=rows;alertKnown=new Set(rows.map(x=>x.id));paintAlerts();if(fresh.length){$('andreaNotice').textContent=fresh.length+' solicitud(es) sin leer';$('andreaNotice').hidden=false;clearTimeout(alertTimer);alertTimer=setTimeout(()=>$('andreaNotice').hidden=true,6500)}}catch(e){$('andreaNotice').textContent='No se pudieron actualizar las notificaciones.';$('andreaNotice').hidden=false}finally{alertBusy=false}}
 $('andreaBell').onclick=()=>{const p=$('andreaAlerts');p.hidden=!p.hidden;$('andreaBell').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden){if(isOwner()){paintAlerts();pollAndreaAlerts()}else{$('andreaAlertList').textContent=privateNotice;$('andreaReadAll').hidden=true}p.scrollIntoView({block:'nearest'})}};
-setInterval(pollAndreaAlerts,15000);document.addEventListener('visibilitychange',pollAndreaAlerts);window.addEventListener('focus',pollAndreaAlerts);
+setInterval(pollAndreaAlerts,15000);setInterval(snAgendaPoll,20000);document.addEventListener('visibilitychange',snAgendaPoll);window.addEventListener('focus',snAgendaPoll);document.addEventListener('visibilitychange',pollAndreaAlerts);window.addEventListener('focus',pollAndreaAlerts);
 function isVisitInquiry(preferences) {
   const request = String(preferences?.request ?? '').trim();
   const interest = String(preferences?.interest ?? '').trim();
@@ -288,7 +288,16 @@ function assistantDraftRequest(task, instructions) {
   };
 }
 
+let snAgendaEvents=[],snLastInquiryCount=0,snAgendaBusy=false;
+const snAgendaKey=()=> 'andrea-senu-agenda-read:'+store+':'+account;
+function snAgendaSeen(){try{return new Set(JSON.parse(localStorage.getItem(snAgendaKey())||'[]'))}catch{return new Set()}}
+const snAgendaEventId=x=>x.id+':'+x.proposal_state+':'+x.updated_at;
+function snAgendaUnread(){if(!account||!isOwner())return [];const seen=snAgendaSeen();return snAgendaEvents.filter(x=>x.store_id===store&&!seen.has(snAgendaEventId(x)))}
+function snAgendaRender(){const host=$('snAgendaAlerts');host.replaceChildren();for(const x of snAgendaUnread()){const b=document.createElement('button');b.type='button';b.textContent=(x.proposal_state==='declined'?'Horario rechazado: ':x.proposal_state==='awaiting_owner'?'Cita por aprobar: ':'Cita confirmada: ')+x.contact_name;b.onclick=()=>{const seen=snAgendaSeen();seen.add(snAgendaEventId(x));try{localStorage.setItem(snAgendaKey(),JSON.stringify([...seen]))}catch{}paintSenuUnread(snLastInquiryCount);showSenuView('snLookupView',true);snLSelect({...x,kind:'appointment',name:x.contact_name})};host.append(b)}}
+async function snAgendaPoll(){if(snAgendaBusy||!account||!isOwner()||$('studio').hidden||document.hidden)return;snAgendaBusy=true;const a=account,st=store;try{const r=await db.from('andrea_senu_appointments').select('*').eq('store_id',st).in('proposal_state',['accepted','awaiting_owner','declined']).order('updated_at',{ascending:false}).limit(100);if(r.error||a!==account||st!==store||!isOwner())return;snAgendaEvents=r.data||[];paintSenuUnread(snLastInquiryCount)}catch{}finally{snAgendaBusy=false}}
+function snAgendaReadAll(){const seen=snAgendaSeen();for(const x of snAgendaUnread())seen.add(snAgendaEventId(x));try{localStorage.setItem(snAgendaKey(),JSON.stringify([...seen]))}catch{}paintSenuUnread(snLastInquiryCount)}
 function paintSenuUnread(count) {
+  snLastInquiryCount=count; count+=snAgendaUnread().length; snAgendaRender();
   const badge = $('senuUnread');
   badge.hidden = count === 0;
   badge.textContent = count > 99 ? '99+' : String(count);
@@ -448,7 +457,7 @@ function showSenuView(view='',silent=false){
   if(view==='senuAlertsView'){
     $('snInbox').append(snList);
     paintAlerts();
-    pollAndreaAlerts();
+    pollAndreaAlerts();snAgendaPoll();
   }
 }
 $('senuActions').addEventListener('click',event=>{
@@ -457,7 +466,7 @@ $('senuActions').addEventListener('click',event=>{
   event.preventDefault();
   showSenuView(btn.dataset.senuView);
 });
-$('snReadAll').onclick=()=>$('andreaReadAll').click();
+$('snReadAll').onclick=()=>{snAgendaReadAll();$('andreaReadAll').click()};
 $('senuBack').onclick=()=>{
  if(!$('senuMessageView').hidden&&(snAnswers.length||snCustom)){
   if(snCustom&&snReady){snReady=false;snDraw();return}
@@ -1091,7 +1100,7 @@ async function snLSearch(q='',kind='all',intent=''){
  }
  if(kind==='all'||kind==='property')jobs.push(Promise.all([snLRead('andrea_properties','id,title,address,price,description,property_data'),snLRead('andrea_publications','property_id'),snLRead('andrea_finances','property_id,finance')]).then(([rows,pubs,fin])=>{
   const live=new Set(pubs.map(x=>x.property_id)),fm=new Map(fin.map(x=>[x.property_id,x.finance]));
-  const merged=new Map(localDrafts().map(d=>[d.id,{id:d.id,title:d.fields.headline,address:d.fields.address,price:d.fields.price,description:d.fields.description}]));
+  const merged=new Map(localDrafts().map(d=>[d.id,{id:d.id,title:d.fields?.headline,address:d.fields?.address,price:d.fields?.price,description:d.fields?.description}]));
   for(const d of rows)merged.set(d.id,d);
   return [...merged.values()].map(d=>({...d,kind:'property',name:d.title||d.address||'Propiedad sin título',stage:live.has(d.id)?(fm.get(d.id)?.state||'available'):'draft',search:[d.address,d.description].join(' ')}))
  }));
