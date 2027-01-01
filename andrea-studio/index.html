@@ -178,7 +178,7 @@ async function openStudioSession(user,resumeAt=null) {
   if(sessions.error || !Array.isArray(sessions.data) || !sessions.data.some(item=>item.current_device)) {
     throw Error('Verifica tu acceso de nuevo.');
   }
-}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v644';$('status').hidden=true;
+}account=user.id;studioRole=owner?'owner':'developer';studioEmail=user.email||'';studioBusiness=r.data.name||'';technicalState=owner?'active':'unknown';if(!owner){await checkTechnicalAccess();navigator.clearAppBadge?.()?.catch(()=>{});}await loadCloudDrafts();try{await refreshPublications()}catch(e){console.error(e)}$('login').hidden=true;renderDrafts();$('studio').hidden=false;showWorkspace();if(developerEntry)activateStudioView('dashboard');pollAndreaAlerts();startSecurityClock(resumeAt ?? Date.now());$('status').textContent='Conectado a Andrea Studio · v645';$('status').hidden=true;
 }
 async function failStudioEntry(error) {
   forgetStudioActivity();
@@ -601,7 +601,7 @@ function snWorkRender(){
  $('snProgress').textContent=label+' · '+(job.step+1)+' de '+steps.length;
  $('snContinue').textContent=last?'Revisar en Studio':'Continuar';
  $('snPrevious').textContent=job.step?'Atrás':'Cambiar tarea';
- snAsk(question);$('snCreateView').scrollTop=0;
+ snAsk(last&&snAutoVoice?snReviewVoice(job):question);$('snCreateView').scrollTop=0;
  if(!keys.length){snMediaStep(job);return}
  for(const key of keys){
   const wrap=document.createElement('label');
@@ -825,12 +825,13 @@ let snTurn=0,snAutoVoice=false,snLine='',snReply='';
 const snAudio=$('snAudio'),snBalloon=$('snBubble');
 
 snDialog.addEventListener('click',e=>{
- const b=e.target.closest('#senuActions button,#snKinds button,#snChoices button,#snHelpChoices button');
+ const b=e.target.closest('#senuActions button[data-senu-view],#snKinds button,#snChoices button,#snHelpChoices button');
  if(!e.isTrusted&&snReply)return;
  snReply=b?b.firstChild.textContent.trim():'';
 },true);
 const snMicText=$('snMicText'),snMicNotice=$('snMicNotice');
-let snCycle=0,snTimer=0,snOwner=null;
+let snCycle=0,snTimer=0,snOwner=null,snLastHeard=0,snRetries=0,snDirectMic=false;
+const snSilenceLimit=120000;
 function snCancelTurn(){
  ++snCycle;clearTimeout(snTimer);stopSenuVoice();
 }
@@ -844,55 +845,109 @@ function snEndChat(reason=''){
 function snActive(id){
  return id===snCycle&&snAutoVoice&&snDialog.open&&!document.hidden&&account&&snOwner===account&&isOwner();
 }
+function snResumeListening(id,delay=450){
+ if(!snActive(id))return;
+ clearTimeout(snTimer);
+ if(Date.now()-snLastHeard>snSilenceLimit){snEndChat('Conversación en pausa por inactividad.');return}
+ snMicNotice.textContent='Volviendo a escucharte…';
+ snTimer=setTimeout(()=>snListenNext(id),delay);
+}
 function snListenNext(id){
  if(!snActive(id)||senuSpeech||senuRecognition)return;
+ if(Date.now()-snLastHeard>snSilenceLimit){snEndChat('Conversación en pausa por inactividad.');return}
  snMicNotice.textContent='Abriendo el micrófono…';
  try{
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   const rec=new R();senuRecognition=rec;
   rec.lang='es-US';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
   const current=()=>snActive(id)&&rec===senuRecognition;
+  const startedAt=Date.now();let interim='',opened=false;
+  function detach(){
+   if(!current())return false;
+   clearTimeout(snTimer);senuRecognition=null;
+   try{rec.abort()}catch{}
+   return true;
+  }
+  function accept(words){
+   if(!detach())return;
+   snRetries=0;snLastHeard=Date.now();
+   snReply=words.slice(0,160);snMicNotice.textContent='Un momento…';
+   const previous=snTurn;
+   try{snInterpret(words.slice(0,600))}catch{snAsk('No pude completar esa petición. ¿Puedes decirme qué necesitas de otra manera?')}
+   // Route handlers that finish without a response must not strand the session.
+   if(snActive(id)&&previous===snTurn&&!senuSpeech&&!senuRecognition)snResumeListening(id);
+  }
+  function retry(delay=600){
+   if(!detach())return;
+   if(!opened||Date.now()-startedAt<900){if(++snRetries>3){snEndChat('El navegador dejó de aceptar el micrófono. Toca para retomar.');return}}
+   else snRetries=0;
+   snResumeListening(id,delay);
+  }
   rec.onstart=()=>{
    if(!current())return;
-   snMicNotice.textContent='Te escucho… Di «para» para terminar.';playSenuMotion('listening');
+   opened=true;snMicNotice.textContent='Te escucho… Di «detener» para terminar.';playSenuMotion('listening');
   };
   rec.onresult=e=>{
    if(!current())return;
    const result=e.results[e.resultIndex||0],words=result?.[0]?.transcript?.trim();
    if(!words)return;
-   if(result.isFinal===false){snMicNotice.textContent=words.slice(-90);return}
-   snCancelTurn();snMicNotice.textContent='Un momento…';
-   snReply=words.slice(0,160);
-   try{snInterpret(words.slice(0,600))}catch{snEndChat('No pude completar esa petición. Prueba con las opciones.')}
+   snLastHeard=Date.now();
+   if(result.isFinal===false){interim=words;snMicNotice.textContent=words.slice(-90);return}
+   accept(words);
   };
   rec.onerror=e=>{
    if(!current())return;
-   snEndChat(e.error==='no-speech'?'No te oí. Toca el micrófono para seguir.':
-    /not-allowed/.test(e.error)?'Permite el micrófono y el reconocimiento de voz en Safari. Después toca el micrófono.':
-    'Se interrumpió la escucha. Toca el micrófono para retomar o escribe.');
+   if(e.error==='no-speech'||e.error==='aborted'||e.error==='network'){retry(e.error==='network'?1600:650);return}
+   if(/not-allowed|service-not-allowed/.test(e.error)){snDirectMic=true;snEndChat('Permite el micrófono en Safari y toca para retomar.');return}
+   snEndChat('El micrófono no está disponible. Comprueba sus permisos.');
   };
-  rec.onend=()=>{if(current())snEndChat('Escucha en pausa. Toca el micrófono para seguir.')};
-  snTimer=setTimeout(()=>{if(current())snEndChat('Escucha en pausa. Toca para continuar.')},30000);
+  rec.onend=()=>{if(current())retry()};
+  snTimer=setTimeout(()=>{if(current())retry()},35000);
   rec.start();
- }catch{snEndChat('No pude abrir el micrófono. Prueba desde Safari o usa las opciones.')}
+ }catch{
+  if(senuRecognition){try{senuRecognition.abort()}catch{}senuRecognition=null}
+  if(++snRetries<=3)snResumeListening(id,1200);
+  else snEndChat('No pude abrir el micrófono. Toca para retomar desde Safari.');
+ }
 }
-function snNarrate(){
+function snNarrate(text=snLine){
  const id=snCycle;
- if(!snActive(id)||!snLine||senuRecognition)return;
+ if(!snActive(id)||!text||senuRecognition)return;
  snMicNotice.textContent='Respondiendo…';
  try{
-  const u=new SpeechSynthesisUtterance(snLine);
-  u.lang='es-US';senuSpeech=u;
-  u.onstart=()=>{if(snActive(id)&&senuSpeech===u)playSenuMotion('speaking')};
-  u.onend=()=>{
+  clearTimeout(snTimer);
+  const synth=window.speechSynthesis;
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='es-US';u.rate=.95;u.pitch=1;
+  const voices=synth.getVoices();
+  const voice=voices.find(v=>v.lang.toLowerCase()==='es-us'&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('es')&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('es'));
+  if(voice)u.voice=voice;
+  senuSpeech=u;
+  let started=false,quietChecks=0;
+  const start=Date.now(),deadline=start+Math.max(18000,Math.min(180000,text.length*115+8000));
+  function finish(ok){
    if(!snActive(id)||senuSpeech!==u)return;
-   senuSpeech=null;clearTimeout(snTimer);playSenuMotion('idle');
-   snTimer=setTimeout(()=>snListenNext(id),350);
-  };
-  u.onerror=()=>{if(snActive(id)&&senuSpeech===u)snEndChat('No pude reproducir la voz. Puedes leer la respuesta arriba.')};
-  snTimer=setTimeout(()=>{if(snActive(id)&&senuSpeech===u)snEndChat('La voz se pausó. Toca para continuar.')},60000);
-  window.speechSynthesis.speak(u);
- }catch{snEndChat('La voz no está disponible. Puedes usar las opciones.')}
+   clearTimeout(snTimer);senuSpeech=null;
+   if(!ok){try{synth.cancel()}catch{}}
+   playSenuMotion('idle');snLastHeard=Date.now();
+   if(!ok)snMicNotice.textContent='No pude reproducir toda la respuesta. Sigo escuchando.';
+   snResumeListening(id,ok?440:900);
+  }
+  u.onstart=()=>{if(snActive(id)&&senuSpeech===u){started=true;playSenuMotion('speaking')}};
+  u.onend=()=>finish(true);
+  u.onerror=()=>finish(false);
+  function watch(){
+   if(!snActive(id)||senuSpeech!==u)return;
+   if(synth.speaking&&!synth.paused){started=true;quietChecks=0;playSenuMotion('speaking')}
+   else if(!synth.pending){quietChecks++}
+   if(started&&quietChecks>=3){finish(true);return}
+   if((!started&&Date.now()-start>6000)||Date.now()>deadline){finish(false);return}
+   snTimer=setTimeout(watch,350);
+  }
+  synth.resume();synth.speak(u);snTimer=setTimeout(watch,500);
+ }catch{
+  senuSpeech=null;snResumeListening(id,800);
+ }
 }
 snAudio.onclick=()=>{
  if(snAutoVoice){snEndChat('Conversación detenida.');return}
@@ -900,9 +955,11 @@ snAudio.onclick=()=>{
  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)||!window.speechSynthesis||!window.SpeechSynthesisUtterance){
   snMicNotice.textContent='Este navegador no admite la conversación por voz. Prueba en Safari o usa las opciones.';return;
  }
- snCancelTurn();snAutoVoice=true;snOwner=account;snDialog.classList.add('snLive');
- snAudio.setAttribute('aria-pressed','true');snMicText.textContent='Detener';
- snListenNext(snCycle);
+ snCancelTurn();snAutoVoice=true;snOwner=account;snLastHeard=Date.now();snRetries=0;snDialog.classList.add('snLive');
+ snAudio.setAttribute('aria-pressed','true');snMicText.textContent='Detener conversación';
+ // Start an audible utterance in the activation gesture to unlock the system voice.
+ if(snDirectMic)snListenNext(snCycle);
+ else snNarrate(snPersonalOwner()?'Hola, Andrea. Te escucho.':'Te escucho. ¿En qué puedo ayudarte?');
 };
 for(const event of ['pagehide','visibilitychange'])window.addEventListener(event,()=>{
  if(snAutoVoice&&(event==='pagehide'||document.hidden))snEndChat('En pausa. Toca el micrófono para seguir.');
@@ -949,9 +1006,19 @@ function snFill(job,patch){
   }else job.values[key]=value;
  }
 }
+function snReviewVoice(job){
+ const v=job.values;
+ const pieces=job.kind==='story'?[v.title,v.body]:job.kind==='property'?[v.headline,v.description,v.price?'Precio: '+Number(v.price).toLocaleString('es-US')+' dólares':'',v.address?'Dirección: '+v.address:'']:job.kind==='contact'?[v.name,v.interest,v.notes]:[v.name,v.location,v.description,v.budget?'Presupuesto: '+v.budget:''];
+ return 'Te leo la propuesta: '+pieces.filter(Boolean).join('. ')+'. ¿Te gusta así o quieres cambiar algo? Di «abrir revisión» cuando quieras pasar al editor. Aún no está publicado.';
+}
 function snTalkJob(raw,q){
  const j=snJob,steps=snJobs[j.kind][2],keys=steps[j.step][1];
  if(j.owner!==account){snEndChat();return}
+ if(j.step===steps.length-1&&snAutoVoice){
+  if(/^(revisa(?:lo|la)?|revisar|lee(?:lo|la)?|escuchar|como queda|que dice|leeme el borrador)$/.test(q))return snAsk(snReviewVoice(j));
+  if(/^(me gusta|si me gusta|esta bien|perfecto|ok|okay|de acuerdo|asi esta bien|si|listo)$/.test(q))return snAsk('De acuerdo, conservé la propuesta. Di «abrir revisión» para verla en Studio. La publicación todavía requiere tu confirmación final.');
+  if(/^(abrir revision|abre la revision|revisar en studio|abre el editor|abrir editor)$/.test(q)){if(!snWork.checkValidity())return snAsk('Todavía falta algún dato obligatorio. Dime qué deseas completar.');snWork.requestSubmit();if(snDialog.open&&!snClosing)snAsk(snFeedback.textContent||'No pude abrir la revisión. Los datos siguen guardados en esta preparación.');return}
+ }
  if(/^(atras|anterior|regresa)$/.test(q)&&j.step){$('snPrevious').click();return}
  if(/^(continuar?|continua|siguiente|listo|ya esta|revisar(?: en studio)?|sigue|adelante|si)$/.test(q)){
   if(!keys.length&&(!j.media.length||(j.kind==='property'&&!j.media.some(x=>!x.video))))return snAsk('Primero toca el selector y añade una foto o un video.');
@@ -992,19 +1059,21 @@ function snTalkJob(raw,q){
 }
 function snInterpret(raw){
  const q=snPlain(raw);
- if(/^(para|parate|deten(?:er|te)?|silencio|terminar|cancelar|deja de escuchar|gracias|adios|apaga el microfono)[.!]?$/.test(q)){snEndChat('Conversación detenida.');return}
+ if(/^(para|parate|deten(?:er|te)?|silencio|terminar|cancelar|deja de escuchar|adios|apaga el microfono)[.!]?$/.test(q)){snEndChat('Conversación detenida.');return}
+ if(/^(gracias|muchas gracias)$/.test(q))return snAsk('De nada. ¿Qué más necesitas?',false);
  if(/^(cerrar|cierra|cerrar senu)$/.test(q)){snEndChat();closeSenu();return}
  if(/^(inicio|menu|volver|vuelve al inicio|volver al inicio|otra cosa)$/.test(q)){showSenuView();return}
  if(/^(repite|otra vez|repitelo)$/.test(q))return snAsk($('snLine').textContent);
  const help=()=>{showSenuView('snHelpView');$('snHelpInput').value=raw.slice(0,240);$('snHelpForm').requestSubmit()};
  if(q==='como uso studio'){showSenuView('snHelpView');return}
  if(/^(como |donde |que hago |ayuda con |explicame )/.test(q))return help();
- if(/^(publica|publicar ya|borra|elimina|envia|guarda|comparte|cambia permisos)\b/.test(q))return snAsk('Para confirmar cambios o enviar algo, usa los controles de Studio.');
+ if(/^(publica|publicar ya|borra|elimina|envia|guarda|comparte|cambia permisos)\b/.test(q))return snAsk('Para confirmar cambios o enviar algo, usa los controles de Studio. Puedo preparar y leerte el borrador primero.');
  if(!$('snCreateView').hidden&&snJob)return snTalkJob(raw,q);
  if(!$('senuMessageView').hidden){
   if(snCustom&&!snReady){assistantForm.elements.task.value=raw;return snAsk('Lo dejé escrito para que lo revises.')}
   if(/^(otro|nuevo|otro mensaje|nuevo mensaje|empezar de nuevo)$/.test(q)){$('snNew').click();return}
   if(snReady&&/^(lee|leelo|leer|escuchar|lee el mensaje)$/.test(q))return snAsk(snDraft.value.slice(0,280));
+  if(snReady&&/^(me gusta|si me gusta|esta bien|perfecto|ok|okay|de acuerdo|asi esta bien|si|listo)$/.test(q))return snAsk('Perfecto. Tu mensaje queda preparado para que lo envíes cuando quieras. ¿Necesitas algo más?',false);
   if(snReady&&!snCustom&&/\b(formal|cercano|amable|informal|ingles|espanol)\b/.test(q)){
    return snAdjust(/\bformal\b/.test(q)?1:/cercano|amable|informal/.test(q)?0:snAnswers[2],/ingles/.test(q)?1:/espanol/.test(q)?0:snAnswers[3]);
   }
@@ -1042,7 +1111,7 @@ function snInterpret(raw){
  if(!$('snHelpView').hidden||snFind(raw).length)return help();
  snAsk('Puedo ayudarte con una propiedad, una historia, mensajes, avisos o citas. ¿Qué necesitas?');
 }
-function snAsk(text){
+function snAsk(text,readMessage=true){
  if(snAutoVoice)snCancelTurn();
  const turn=++snTurn;
  snDialog.scrollTop=0;$('senuMessageView').scrollTop=0;
@@ -1058,11 +1127,14 @@ function snAsk(text){
  queueMicrotask(()=>{
   if(turn!==snTurn||!snDialog.open)return;
   const choices=[...snDialog.querySelectorAll('#senuActions button,#snKinds button,#snChoices button,#snHelpChoices button')].filter(b=>!b.closest('[hidden]'));
-  if(choices.length&&choices.length<=6)snLine+=' '+choices.map(b=>b.firstChild.textContent.trim()).join('. ')+'.';
+  if(choices.length&&choices.length<=6&&(!snAutoVoice||choices.length<=4))snLine+=' '+choices.map(b=>b.firstChild.textContent.trim()).join('. ')+'.';
   if(!$('snHelpView').hidden&&!$('snHelpAnswer').hidden)snLine=text+' '+$('snHelpAnswer').innerText;
   // Keep input and portrait available throughout the reply.
   if(motion)choices.forEach((b,i)=>b.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,delay:Math.min(i,5)*25,fill:'backwards'}));
-  if(snAutoVoice&&!senuRecognition)snNarrate();
+  if(snAutoVoice&&!senuRecognition){
+   if(readMessage&&!$('senuMessageView').hidden&&snReady&&snDraft.value&&!(text.includes(snDraft.value))){snNarrate(text+' El borrador dice: '+snDraft.value+' ¿Lo dejamos así o quieres cambiar algo?')}
+   else snNarrate();
+  }
  });
  setTimeout(()=>{
   if(turn!==snTurn||!snDialog.open)return;
