@@ -480,13 +480,14 @@ function beginSenuMove(id,point){
  if(assistantPanel.open||assistantPanel.hidden)return;
  senuSuppressClick=false;
  const box=senuHandle.getBoundingClientRect();
- senuDrag={id,x:point.clientX,y:point.clientY,left:box.left,top:box.top,moved:false,key:senuPositionKey()};
+ senuDrag={id,x:point.clientX,y:point.clientY,left:box.left,top:box.top,moved:false,started:performance.now(),key:senuPositionKey()};
 }
 function moveSenuIcon(id,point,event){
  const d=senuDrag;
  if(!d||d.id!==id)return;
  const dx=point.clientX-d.x,dy=point.clientY-d.y;
  if(!d.moved&&Math.hypot(dx,dy)<6)return;
+ if(d.touch&&!d.moved&&performance.now()-d.started<300){senuDrag=null;senuSuppressClick=true;return;}
  snWelcomeHide();
  if(event.cancelable)event.preventDefault();
  d.moved=true;
@@ -630,7 +631,7 @@ assistantPanel.addEventListener('toggle',()=>{
     showSenuView();
     return;
   }
-  if(!snDialog.open){snOrigin=snOrigin||senuHandle.getBoundingClientRect();snDialog.showModal();showSenuView();}
+  if(!snDialog.open){snOrigin=snOrigin||senuHandle.getBoundingClientRect();snDialog.showModal();showSenuView();playSenuMotion('idle');}
   $('senuClose').focus({preventScroll:true});
 });
 $('studio').append(assistantPanel);
@@ -2140,10 +2141,11 @@ function snPrepareSeatScene(host,avatar){
  if(!host.closest('.snPortrait, #andreaAssistant > summary')||host.querySelector('.atlas-seat-actor'))return;
  const chair=document.createElement('span');
  chair.className='atlas-seat-chair';chair.setAttribute('aria-hidden','true');
- chair.innerHTML=`<svg class="atlas-chair-art" viewBox="0 0 100 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="atlasChairWhite" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f1f1f1"/></linearGradient></defs><ellipse cx="50" cy="97" rx="39" ry="2.6" fill="#000" opacity=".24"/><path d="M17 72 L13 96 Q13 98 16 98 L21 98 L29 72 M71 72 L79 98 H84 Q87 98 87 96 L83 72" fill="#fff"/><path d="M13 23 Q13 12 25 12 H75 Q87 12 87 23 L90 63 Q91 72 82 75 H18 Q9 72 10 63Z" fill="url(#atlasChairWhite)" stroke="#fff" stroke-width=".5"/><path d="M22 17 H78 Q81 17 82 22 L85 64 Q85 68 80 68 H20 Q15 68 15 64 L18 22 Q19 17 22 17Z" fill="#fff"/><path d="M12 71 Q12 68 18 68 H82 Q88 68 88 71 L93 79 Q94 84 87 85 H13 Q6 84 7 79Z" fill="#fff" stroke="#eee" stroke-width=".65"/><path d="M8 80 Q50 84 92 80 L90 85 Q50 88 10 85Z" fill="#f1f1f1"/><path d="M8 60 Q8 56 13 56 H19 L19 71 H9 Q5 71 6 67Z M92 60 Q92 56 87 56 H81 V71 H91 Q95 71 94 67Z" fill="#fff"/></svg>`;
+ const chairId='atlasChairWhite-'+(host.closest('.snPortrait')?'chat':'dashboard');
+ chair.innerHTML=`<svg class="atlas-chair-art" viewBox="0 0 100 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${chairId}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f1f1f1"/></linearGradient></defs><ellipse cx="50" cy="97" rx="39" ry="2.6" fill="#000" opacity=".24"/><path d="M17 72 L13 96 Q13 98 16 98 L21 98 L29 72 M71 72 L79 98 H84 Q87 98 87 96 L83 72" fill="#fff"/><path d="M13 23 Q13 12 25 12 H75 Q87 12 87 23 L90 63 Q91 72 82 75 H18 Q9 72 10 63Z" fill="url(#${chairId})" stroke="#fff" stroke-width=".5"/><path d="M22 17 H78 Q81 17 82 22 L85 64 Q85 68 80 68 H20 Q15 68 15 64 L18 22 Q19 17 22 17Z" fill="#fff"/><path d="M12 71 Q12 68 18 68 H82 Q88 68 88 71 L93 79 Q94 84 87 85 H13 Q6 84 7 79Z" fill="#fff" stroke="#eee" stroke-width=".65"/><path d="M8 80 Q50 84 92 80 L90 85 Q50 88 10 85Z" fill="#f1f1f1"/><path d="M8 60 Q8 56 13 56 H19 L19 71 H9 Q5 71 6 67Z M92 60 Q92 56 87 56 H81 V71 H91 Q95 71 94 67Z" fill="#fff"/></svg>`;
  const actor=document.createElement('span');actor.className='atlas-seat-actor';
  host.append(chair,actor);actor.append(avatar);
- if(host.closest('#andreaAssistant > summary')&&!senuReduced.matches){host.classList.add('atlas-arriving');setTimeout(()=>host.classList.remove('atlas-arriving'),1900);}
+ // The dashboard entry is triggered only when Studio is actually visible (v681).
 }
 function playSenuMotion(state){
  const chosen=Number(assistantPanel.open);
@@ -3228,15 +3230,48 @@ html #andreaAssistant #senuDialog #snAudio[aria-pressed=true]{box-shadow:0 0 0 2
 @keyframes atlasSeatedTalk{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.985)}}
 @media(max-height:660px){#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .snPortrait .senu-dot{width:min(69vw,33dvh,245px);height:min(69vw,33dvh,245px)}#andreaAssistant #senuDialog:is(.snLive,.snChatting):not(.senu-expanded):not(.snVoicePanel) .snPortrait .senu-dot{width:min(61vw,29dvh,205px);height:min(61vw,29dvh,205px)}}
 @media(prefers-reduced-motion:reduce){#andreaAssistant .atlas-seat-actor,#andreaAssistant .atlas-seat-actor .atlas-one,#andreaAssistant .atlas-arriving :is(.atlas-step-left,.atlas-step-right,.atlas-arm-left,.atlas-arm-right){animation:none!important}}
-</style><style id="atlas-entry-v680">
+</style><style id="atlas-entry-v681">
+/* The chair is a stationary prop, the character walks on its own layer. */
 #andreaAssistant > summary .senu-dot{overflow:visible;isolation:isolate}
 #andreaAssistant > summary .atlas-seat-chair{display:block}
 #andreaAssistant > summary .atlas-seat-actor{transform:translateY(-7%) scale(.98)}
-#andreaAssistant > summary .atlas-arriving .atlas-seat-actor{animation:atlasWalkToChair 1.85s ease both}
-#andreaAssistant #senuDialog:is(.snLive,.snChatting) .atlas-seat-chair{opacity:0;transition:opacity .35s}
-#andreaAssistant #senuDialog:is(.snLive,.snChatting) .atlas-seat-actor{transform:translateY(0) scale(1.08);animation:atlasApproach680 .95s ease both}
-#andreaAssistant #senuDialog:is(.snLive,.snChatting) .atlas-seat-actor .atlas-one[data-mode=idle]{animation:atlasSeatedAttend 3s ease-in-out infinite}
-@keyframes atlasApproach680{0%{transform:translateY(-7%) scale(.98)}25%{transform:translateY(-15%) scale(.98,1.06)}55%{transform:translateY(2%) scale(1.04) rotate(-3deg)}80%{transform:translateY(-2%) scale(1.12) rotate(1deg)}100%{transform:translateY(0) scale(1.08)}}
+#andreaAssistant > summary .atlas-arriving .atlas-seat-actor{animation:atlasWalkAndClimb681 2.65s ease-in-out both}
+#andreaAssistant > summary .atlas-arriving .atlas-seat-actor .atlas-one{animation:none!important;scale:1}
+#andreaAssistant > summary .atlas-arriving :is(.atlas-step-left,.atlas-step-right,.atlas-arm-left,.atlas-arm-right){animation-iteration-count:5}
+@keyframes atlasWalkAndClimb681{
+0%{opacity:0;transform:translate(-105%,14%) scale(.78)}
+9%{opacity:1;transform:translate(-85%,12%) scale(.78) rotate(-5deg)}
+20%{transform:translate(-69%,16%) scale(.80) rotate(4deg)}
+31%{transform:translate(-49%,11%) scale(.81) rotate(-4deg)}
+42%{transform:translate(-28%,15%) scale(.83) rotate(3deg)}
+54%{transform:translate(-15%,13%) scale(.85)}
+64%{transform:translate(-9%,8%) scale(.91,.79) rotate(-7deg)}
+76%{transform:translate(0,-19%) scale(.95,1.04) rotate(2deg)}
+88%{transform:translate(0,-3%) scale(1.03,.9)}
+100%{opacity:1;transform:translateY(-7%) scale(.98)}
+}
+/* Dialog opening, not microphone state, triggers dismount and approach. */
+#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .snPortrait .senu-dot{width:min(77vw,35dvh,320px);height:min(77vw,35dvh,320px)}
+#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .atlas-seat-actor{transform:translateY(0) scale(1.25);animation:atlasDismount681 1.65s cubic-bezier(.36,.06,.26,1) both}
+#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .atlas-seat-chair{opacity:0;animation:atlasChairBehind681 1.65s linear both}
+#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .atlas-seat-actor .atlas-one[data-mode=idle]{animation:atlasSeatedAttend 3s ease-in-out infinite}
+#andreaAssistant #senuDialog.atlas-dismounting :is(.atlas-step-left,.atlas-step-right){transform-box:fill-box;transform-origin:center;animation:atlasStepFoot .27s ease-in-out 4 alternate}
+#andreaAssistant #senuDialog.atlas-dismounting .atlas-step-right{animation-direction:alternate-reverse}
+@keyframes atlasDismount681{
+0%{transform:translateY(-7%) scale(.82)}
+18%{transform:translateY(-16%) scale(.84,.99)}
+36%{transform:translate(-10%,4%) scale(.91) rotate(-4deg)}
+51%{transform:translate(4%,8%) scale(.99,.96) rotate(3deg)}
+70%{transform:translate(0,3%) scale(1.09) rotate(-2deg)}
+87%{transform:translate(0,-2%) scale(1.28)}
+100%{transform:translateY(0) scale(1.25)}
+}
+@keyframes atlasChairBehind681{0%,53%{opacity:1;transform:scale(.82)}75%{opacity:.65;transform:scale(.78)}100%{opacity:0;transform:scale(.72)}}
+@media(max-height:660px){#andreaAssistant #senuDialog[open]:not(.senu-expanded):not(.snVoicePanel) .snPortrait .senu-dot{width:min(65vw,29dvh,225px);height:min(65vw,29dvh,225px)}}
+/* The header's decorative full-width strip must not travel with the avatar. */
+html body.studioAccountActive:not(.hasStudioBack)::before{background:transparent!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#andreaAssistant:not([open]),#andreaAssistant > summary{touch-action:pan-y!important}
+@media(prefers-reduced-motion:reduce){#andreaAssistant > summary .atlas-arriving .atlas-seat-actor,#andreaAssistant #senuDialog[open] .atlas-seat-actor,#andreaAssistant #senuDialog[open] .atlas-seat-chair,#andreaAssistant #senuDialog.atlas-dismounting :is(.atlas-step-left,.atlas-step-right){animation:none!important}}
 </style><style id="atlas-inspection-v679">
 #andreaAssistant #senuDialog .snPortrait #atlasInspect{position:absolute;right:max(5%,calc(50% - 188px));bottom:5px;width:38px;height:38px;display:grid;place-items:center;color:var(--snInk,#fff);background:transparent;border:0;border-radius:50%;padding:0;cursor:pointer;z-index:5;opacity:.85}
 #andreaAssistant #senuDialog .snPortrait .senu-dot{cursor:zoom-in}
@@ -3282,3 +3317,26 @@ function create(){if(dlg)return;initModel();dlg=document.createElement('dialog')
 document.addEventListener('click',e=>{if(!e.target.closest('#atlasInspect,#senuDialog .snPortrait .senu-dot'))return;const main=document.getElementById('senuDialog');if(!main?.open||main.classList.contains('senu-expanded')||main.classList.contains('snVoicePanel'))return;create();if(!dlg||dlg.open)return;yaw=pitch=0;dlg.showModal();requestDraw();canvas.focus({preventScroll:true})});
 })();
 </script>
+<script id="atlas-entry-controller-v681">(()=>{
+ const panel=document.getElementById('andreaAssistant'),studio=document.getElementById('studio'),dialog=document.getElementById('senuDialog');
+ if(!panel||!studio||!dialog)return;
+ let entered=false,scheduled=false,arrivalTimer=0,leaveTimer=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ function checkEntry(){
+  if(studio.hidden||panel.hidden){entered=false;return;}
+  if(entered||scheduled||panel.open||document.hidden)return;
+  const host=panel.querySelector('summary .senu-dot');
+  if(!host?.querySelector('.atlas-seat-actor')||!host.getBoundingClientRect().width)return;
+  scheduled=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   scheduled=false;if(studio.hidden||panel.hidden||panel.open||document.hidden)return;
+   entered=true;if(reduced.matches)return;
+   clearTimeout(arrivalTimer);host.classList.remove('atlas-arriving');void host.offsetWidth;host.classList.add('atlas-arriving');
+   arrivalTimer=setTimeout(()=>host.classList.remove('atlas-arriving'),2700);
+  }));
+ }
+ const observer=new MutationObserver(checkEntry);
+ observer.observe(studio,{attributes:true,attributeFilter:['hidden','inert']});
+ observer.observe(panel,{attributes:true,attributeFilter:['hidden','open'],childList:true,subtree:true});
+ document.addEventListener('visibilitychange',checkEntry);checkEntry();
+ new MutationObserver(()=>{clearTimeout(leaveTimer);dialog.classList.toggle('atlas-dismounting',dialog.open);if(dialog.open)leaveTimer=setTimeout(()=>dialog.classList.remove('atlas-dismounting'),1650);}).observe(dialog,{attributes:true,attributeFilter:['open']});
+})();</script>
